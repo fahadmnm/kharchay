@@ -145,10 +145,12 @@ const TABS = {
   },
 };
 const chip = (act, text, on) => btn(act, `<span class="cut">${esc(text)}</span>${icon('chevron-down')}`, 'chip' + (on ? ' on' : ''));
-function found() {
-  const f = filter, q = f.q.trim().toLowerCase(), qn = q.replace(/,/g, '');
-  return data().entries.filter(e => (!f.type || e.type === f.type) && (!f.category || e.category === f.category) && (!f.month || e.date.startsWith(f.month)) && (!f.account || e.from === f.account || e.to === f.account)
-    && (!q || (e.desc + ' ' + e.note + ' ' + (e.category ? cat(e.category).name : e.type) + ' ' + (e.from ? acct(e.from).name : '') + ' ' + (e.to ? acct(e.to).name : '')).toLowerCase().includes(q) || String(e.amount).startsWith(qn)));
+function found(f = filter) {
+  // every word must appear, in any order; "gearoil" also finds "gear oil"
+  const words = f.q.toLowerCase().split(/\s+/).filter(Boolean), tight = words.join(''), qn = tight.replace(/,/g, '');
+  const text = e => `${e.desc} ${e.note} ${e.category ? cat(e.category).name : e.type} ${e.from ? acct(e.from).name : ''} ${e.to ? acct(e.to).name : ''}`.toLowerCase();
+  const hit = e => { const t = text(e); return words.every(w => t.includes(w)) || (tight.length > 3 && t.replace(/\s+/g, '').includes(tight)) || String(e.amount).startsWith(qn); };
+  return data().entries.filter(e => (!f.type || e.type === f.type) && (!f.category || e.category === f.category) && (!f.month || e.date.startsWith(f.month)) && (!f.account || e.from === f.account || e.to === f.account) && (!tight || hit(e)));
 }
 function grouped(list, n) {
   let out = '', day = '';
@@ -158,7 +160,10 @@ function grouped(list, n) {
 function listHtml() {
   const l = found(), a = filter.account;
   let i = 0, o = 0; for (const e of l) if (!e.off) { if (a) { if (e.to === a) i += e.amount; else o += e.amount; } else if (e.type === 'Income') i += e.amount; else if (e.type === 'Expense') o += e.amount; }
-  return l.length ? `<p class="soft sm" style="margin:12px 4px 0">${nf.format(l.length)} entries · in ${num(i)} · out ${num(o)}</p>` + grouped(l, shown) : `<div class="empty">${icon('search')}<p>No entries match. Change or clear the filters.</p></div>`;
+  const on = filter.month || filter.type || filter.account || filter.category;
+  const wide = on && filter.q.trim() ? found({ q: filter.q }).length - l.length : 0;
+  const more = wide > 0 ? `<div class="notice"><p>${wide} more ${wide === 1 ? 'match is' : 'matches are'} hidden by your filters.</p>${btn('f-widen', 'Show all', 'link')}</div>` : '';
+  return more + (l.length ? `<p class="soft sm" style="margin:12px 4px 0">${nf.format(l.length)} entries · in ${num(i)} · out ${num(o)}</p>` + grouped(l, shown) : `<div class="empty">${icon('search')}<p>${on ? 'No entries match these filters.' : 'No entries match. Try fewer or different words.'}</p></div>`);
 }
 
 let started = false, busy = '';
@@ -534,6 +539,7 @@ const ACTS = {
   'f-type': () => pickFilter('type', 'Type', () => Object.keys(KINDS).map(k => ({ id: k, name: k === 'Balancing' ? 'Balance correction' : k, badge: badge(icon(KINDS[k][0]), '#6b7773'), on: k === filter.type }))),
   'f-account': () => pickFilter('account', 'Account', () => data().accounts.map(a => ({ id: a.id, name: a.name, badge: acctBadge(a), on: a.id === filter.account }))),
   'f-category': () => pickFilter('category', 'Category', () => data().cats.map(c => ({ id: c.id, name: c.name, group: c.kind, badge: catBadge(c), on: c.id === filter.category }))),
+  'f-widen'() { Object.assign(filter, { type: '', account: '', category: '', month: '' }); document.activeElement?.blur(); render(); },
   'f-clear'() { for (const k in filter) filter[k] = ''; shown = 60; render(); },
   'rep-step'(n) { const d = new Date(+repMonth.slice(0, 4), +repMonth.slice(5) - 1 + +n, 1); repMonth = D.isoDay(d).slice(0, 7); render(); },
   'rep-month'(m) { repMonth = m; render(); }, 'rep-kind'(k) { repKind = k; render(); },
