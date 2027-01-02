@@ -131,3 +131,13 @@ h1, h2, h3, p { margin: 0 }
 .bgrid .badge { width: 54px; height: 54px; border-radius: 18px; margin-bottom: 5px } .bgrid span:not(.badge) { font-size: 14px; line-height: 1.2; color: var(--soft); overflow-wrap: anywhere } .bgrid b { font-size: 15px; font-weight: 750; letter-spacing: -.01em; margin-top: auto }
 @media (max-width: 380px) { .bgrid span:not(.badge) { font-size: 12px } .bgrid button { padding-inline: 0 } }
 .banks + .sec { margin: 10px 0 2px }
+
+/* floating bottom bar */
+#main { padding-bottom: calc(108px + env(safe-area-inset-bottom)) }
+#nav { inset: auto 0 0; background: none; border: 0; padding: 0 12px calc(10px + env(safe-area-inset-bottom)); pointer-events: none }
+#nav::before { content: ""; position: absolute; inset: -14px 0 0; background: linear-gradient(transparent, var(--bg) 62%) }
+#nav > div { position: relative; max-width: 480px; height: 68px; padding: 0 10px; border-radius: 34px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 10px 28px -8px #0000004d; pointer-events: auto }
+[data-mode=dark] #nav > div, [data-mode=black] #nav > div { background: color-mix(in oklab, var(--accent) 16%, #1d2120); border-color: #ffffff1f; box-shadow: 0 10px 28px -6px #000000b3 }
+#nav button:not(.add) { height: 54px; border-radius: 27px } #nav button.on { background: var(--tint) }
+#nav .add { width: 54px; height: 54px; border-radius: 27px }
+#toast { bottom: calc(92px + env(safe-area-inset-bottom)) }
