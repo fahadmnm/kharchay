@@ -103,7 +103,8 @@ const syncPill = () => {
 /* ---------- tabs ---------- */
 let tab = 'home';
 const filter = { q: '', type: '', account: '', category: '', month: '' };
-let shown = 60, repMonth = D.isoDay().slice(0, 7), repKind = 'Expense';
+let shown = 60, repMonth = D.isoDay().slice(0, 7), repKind = 'Expense', repAll = false;
+const share = (v, total) => { const p = total ? v / total * 100 : 0; return p && p < 1 ? 'under 1%' : Math.round(p) + '%'; };
 
 const TABS = {
   home() {
@@ -125,22 +126,27 @@ const TABS = {
       <div class="scroll" style="margin-top:8px">${chip('f-month', filter.month ? monthName(filter.month) : 'Any month', filter.month)}${chip('f-type', filter.type || 'Any type', filter.type)}${chip('f-account', filter.account ? acct(filter.account).name : 'Any account', filter.account)}${chip('f-category', filter.category ? cat(filter.category).name : 'Any category', filter.category)}${Object.values(filter).some(Boolean) ? btn('f-clear', icon('x') + 'Clear', 'chip') : ''}</div><div id="list">${listHtml()}</div></div>`;
   },
   reports() {
-    const { entries } = data(), sum = {}, inc = {}, exp = {}; let from = repMonth;
-    const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(+repMonth.slice(0, 4), +repMonth.slice(5) - 12 + i, 1); return D.isoDay(d).slice(0, 7); });
-    from = months[0];
-    for (const e of entries) {
-      const m = e.date.slice(0, 7); if (e.off || m < from || m > repMonth || (e.type !== 'Expense' && e.type !== 'Income')) continue;
-      const t = e.type === 'Expense' ? exp : inc; t[m] = (t[m] || 0) + e.amount;
-      if (m === repMonth && e.type === repKind) sum[e.category] = (sum[e.category] || 0) + e.amount;
+    const { entries } = data(), sum = {}, inc = {}, exp = {}, count = {}, list = entries.filter(e => !e.off && (e.type === 'Expense' || e.type === 'Income'));
+    const key = e => e.date.slice(0, repAll ? 4 : 7), here = repAll ? null : repMonth;
+    let first = '', last = '', i = 0, x = 0;
+    for (const e of list) {
+      const k = key(e), t = e.type === 'Expense' ? exp : inc; t[k] = (t[k] || 0) + e.amount;
+      if (here && k !== here) continue;
+      if (e.type === 'Expense') x += e.amount; else i += e.amount;
+      if (!last) last = e.date; first = e.date;
+      if (e.type === repKind) { sum[e.category] = (sum[e.category] || 0) + e.amount; count[e.category] = (count[e.category] || 0) + 1; }
     }
-    const top = Math.max(1, ...months.flatMap(m => [inc[m] || 0, exp[m] || 0])), cats = Object.entries(sum).sort((a, b) => b[1] - a[1]), total = (repKind === 'Expense' ? exp : inc)[repMonth] || 0, big = cats[0]?.[1] || 1;
-    const i = inc[repMonth] || 0, x = exp[repMonth] || 0;
-    return `<div class="top"><h1>Reports</h1></div><div class="wrap"><div class="step">${round('rep-step', 'chevron-left', 'Previous month', '-1')}<b>${monthName(repMonth)}</b>${round('rep-step', 'chevron-right', 'Next month', '1')}</div>
-      <div class="figs"><div><span class="soft sm">Money in</span><b class="in">${num(i)}</b></div><div><span class="soft sm">Money out</span><b class="out">${num(x)}</b></div></div>
+    const bars = repAll ? (first ? Array.from({ length: +last.slice(0, 4) - +first.slice(0, 4) + 1 }, (_, n) => String(+first.slice(0, 4) + n)) : [])
+      : Array.from({ length: 12 }, (_, n) => D.isoDay(new Date(+repMonth.slice(0, 4), +repMonth.slice(5) - 12 + n, 1)).slice(0, 7));
+    const top = Math.max(1, ...bars.flatMap(k => [inc[k] || 0, exp[k] || 0])), cats = Object.entries(sum).sort((a, b) => b[1] - a[1]), total = repKind === 'Expense' ? x : i, big = cats[0]?.[1] || 1;
+    const bar = k => { const label = `${repAll ? k : monthName(k)}: in ${num(inc[k] || 0)}, out ${num(exp[k] || 0)}`, h = v => `height:${(v || 0) / top * 100}%${repAll ? ';max-width:16px' : ''}`; return `<button type="button" data-act="${repAll ? 'rep-year' : 'rep-month'}" data-arg="${k}" class="${k === here ? 'on' : ''}" aria-label="${label}"><span><i style="${h(inc[k])};background:var(--in)"></i><i style="${h(exp[k])};background:var(--out)"></i></span>${repAll ? k : monthName(k, false).slice(0, 1)}</button>`; };
+    return `<div class="top"><h1>Reports</h1></div><div class="wrap"><div class="scroll">${btn('rep-all', 'Month', 'chip' + (repAll ? '' : ' on'), '')}${btn('rep-all', 'All time', 'chip' + (repAll ? ' on' : ''), '1')}</div>
+      <div class="step" style="margin-top:8px">${repAll ? `<b style="width:100%;text-align:center;line-height:44px">${first ? `${monthName(first)} to ${monthName(last)}` : 'No entries yet'}</b>` : `${round('rep-step', 'chevron-left', 'Previous month', '-1')}<b>${monthName(repMonth)}</b>${round('rep-step', 'chevron-right', 'Next month', '1')}`}</div>
+      <div class="figs"><div><span class="soft sm">${repAll ? 'Total in' : 'Money in'}</span><b class="in">${num(i)}</b></div><div><span class="soft sm">${repAll ? 'Total out' : 'Money out'}</span><b class="out">${num(x)}</b></div></div>
       <p class="soft sm" style="margin:10px 4px 14px">${i >= x ? `${cash(i - x)} more came in than went out.` : `${cash(x - i)} more went out than came in.`} Transfers and balance corrections are not included.</p>
-      <div class="card"><div class="months">${months.map(m => `<button type="button" data-act="rep-month" data-arg="${m}" class="${m === repMonth ? 'on' : ''}" aria-label="${monthName(m)}: in ${num(inc[m] || 0)}, out ${num(exp[m] || 0)}"><span><i style="height:${(inc[m] || 0) / top * 100}%;background:var(--in)"></i><i style="height:${(exp[m] || 0) / top * 100}%;background:var(--out)"></i></span>${monthName(m, false).slice(0, 1)}</button>`).join('')}</div><div class="key"><span><i style="background:var(--in)"></i>Money in</span><span><i style="background:var(--out)"></i>Money out</span></div></div>
-      <div class="sec"><h2>By category</h2></div><div class="scroll">${['Expense', 'Income'].map(k => btn('rep-kind', k === 'Expense' ? 'Money out' : 'Money in', 'chip' + (repKind === k ? ' on' : ''), k)).join('')}</div>
-      <div class="card" style="margin-top:8px">${cats.length ? cats.map(([id, v]) => btn('rep-cat', `${catBadge(cat(id))}<div><strong class="cut">${esc(cat(id).name)}</strong><div class="meter"><i style="width:${v / big * 100}%"></i></div></div><b>${num(v)}<br><span class="soft sm">${total ? Math.round(v / total * 100) : 0}%</span></b>`, 'row', id)).join('') : `<div class="empty">Nothing recorded for this month.</div>`}</div></div>`;
+      ${bars.length ? `<div class="card"><div class="months" style="grid-template-columns:repeat(${bars.length},minmax(0,1fr))">${bars.map(bar).join('')}</div><div class="key"><span><i style="background:var(--in)"></i>Money in</span><span><i style="background:var(--out)"></i>Money out</span></div></div>` : ''}
+      <div class="sec"><h2>${repAll ? 'All time by category' : 'By category'}</h2></div><div class="scroll">${['Expense', 'Income'].map(k => btn('rep-kind', k === 'Expense' ? 'Money out' : 'Money in', 'chip' + (repKind === k ? ' on' : ''), k)).join('')}</div>
+      <div class="card" style="margin-top:8px">${cats.length ? cats.map(([id, v]) => btn('rep-cat', `${catBadge(cat(id))}<div><strong class="cut">${esc(cat(id).name)}</strong><span class="soft sm">${nf.format(count[id])} ${count[id] === 1 ? 'entry' : 'entries'}</span><div class="meter"><i style="width:${v / big * 100}%"></i></div></div><b>${num(v)}<br><span class="soft sm">${share(v, total)}</span></b>`, 'row', id)).join('') : `<div class="empty">${repAll ? 'Nothing recorded yet.' : 'Nothing recorded for this month.'}</div>`}</div></div>`;
   },
   more() {
     const item = (act, ic, name, sub, arg) => btn(act, `${badge(icon(ic), '#6b7773')}<div><strong>${name}</strong><span class="soft sm">${sub}</span></div>${icon('chevron-right', 'soft')}`, 'row', arg);
@@ -549,8 +555,11 @@ const ACTS = {
   'f-widen'() { Object.assign(filter, { type: '', account: '', category: '', month: '' }); document.activeElement?.blur(); render(); },
   'f-clear'() { for (const k in filter) filter[k] = ''; shown = 60; render(); },
   'rep-step'(n) { const d = new Date(+repMonth.slice(0, 4), +repMonth.slice(5) - 1 + +n, 1); repMonth = D.isoDay(d).slice(0, 7); render(); },
+  'rep-all'(v) { repAll = !!v; render(); $('#main').scrollTop = 0; },
+  // a year's bar opens its latest month that has entries
+  'rep-year'(y) { const e = data().entries.find(e => e.date.startsWith(y) && !e.off && (e.type === 'Expense' || e.type === 'Income')); if (e) { repAll = false; repMonth = e.date.slice(0, 7); render(); $('#main').scrollTop = 0; } },
   'rep-month'(m) { repMonth = m; render(); }, 'rep-kind'(k) { repKind = k; render(); },
-  'rep-cat'(id) { Object.assign(filter, { q: '', type: repKind, account: '', category: id, month: repMonth }); setTab('activity'); },
+  'rep-cat'(id) { Object.assign(filter, { q: '', type: repKind, account: '', category: id, month: repAll ? '' : repMonth }); setTab('activity'); },
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
