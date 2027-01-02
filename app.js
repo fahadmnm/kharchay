@@ -112,8 +112,7 @@ const TABS = {
     const at = a => lastUse[a.id] ?? Infinity;
     const vis = accounts.filter(a => a.hidden !== 'Yes').sort((a, b) => at(a) === at(b) ? 0 : at(a) - at(b)), group = (name, list) => list.length ? `<div class="sec"><h2>${name}</h2>${seeAll(list)}</div><div class="card">${list.slice(0, AREA).map(a => acctRow(a)).join('')}</div>` : '';
     return `<div class="hero"><div class="wrap"><div class="bar"><h1>Kharchay</h1>${syncPill()}</div>
-      <div class="bar"><span>Everything together</span>${round('hide', prefs.hide ? 'eye-off' : 'eye', prefs.hide ? 'Show amounts' : 'Hide amounts')}</div>
-      <div class="net">${cash(have + owe).replace('Rs ', '<small>Rs</small>')}</div>
+      <div class="bar"><div><span class="sm">Everything together</span><div class="net">${cash(have + owe).replace('Rs ', '<small>Rs</small>')}</div></div>${round('hide', prefs.hide ? 'eye-off' : 'eye', prefs.hide ? 'Show amounts' : 'Hide amounts')}</div>
       <div class="split"><div><span>You have</span><b>${num(have)}</b></div><div><span>You owe</span><b>${num(-owe)}</b></div></div></div></div>
       <div class="wrap">${bankGrid(vis.filter(a => !PEOPLE.has(a.kind) && a.kind !== 'other'), bal)}
       <div class="sec"><h2>New entry</h2></div><div class="tiles">${ENTRY.map(k => btn('add', `<i class="${KINDS[k][1]}">${icon(KINDS[k][0])}</i>${k}`, '', k)).join('')}</div>
