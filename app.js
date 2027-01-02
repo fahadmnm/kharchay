@@ -407,11 +407,13 @@ function cropPicture() {
       const url = URL.createObjectURL(f.files[0]), img = new Image();
       img.onerror = () => { URL.revokeObjectURL(url); toast('That picture could not be opened'); ok(); };
       img.onload = () => {
-        const S = 320, min = S / Math.max(img.width, img.height), z0 = S / Math.min(img.width, img.height); let z = z0, x = (S - img.width * z) / 2, y = (S - img.height * z) / 2, out; const pts = new Map();
+        // opens with the whole picture in view; it can shrink to a fifth of that, on white
+        const S = 320, fit = S / Math.max(img.width, img.height), min = fit / 5, max = S / Math.min(img.width, img.height) * 60; let z, x, y, out;
+        const centre = () => { z = fit; x = (S - img.width * z) / 2; y = (S - img.height * z) / 2; }; centre(); const pts = new Map();
         const paint = (c = $('.crop'), k = 1) => { const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, S * k, S * k); g.imageSmoothingQuality = 'high'; g.drawImage(img, x * k, y * k, img.width * z * k, img.height * z * k); };
-        const zoom = (n, cx = S / 2, cy = S / 2) => { n = Math.min(Math.max(n, min), z0 * 60); x = cx - (cx - x) * n / z; y = cy - (cy - y) * n / z; z = n; paint(); };
+        const zoom = (n, cx = S / 2, cy = S / 2) => { n = Math.min(Math.max(n, min), max); x = cx - (cx - x) * n / z; y = cy - (cy - y) * n / z; z = n; paint(); };
         open({
-          title: () => 'Position the picture', html: () => `<p class="soft">Drag to move. Pinch or use the buttons to zoom.</p><canvas class="crop" width="${S}" height="${S}"></canvas><div class="scroll" style="justify-content:center">${btn('z', icon('plus') + 'Zoom in', 'chip', '1.35')}${btn('z', 'Zoom out', 'chip', '.74')}</div>`,
+          title: () => 'Position the picture', html: () => `<p class="soft">Drag to move. Pinch or use the buttons to zoom. Empty space stays white.</p><canvas class="crop" width="${S}" height="${S}"></canvas><div class="scroll" style="justify-content:center">${btn('z', icon('plus') + 'Zoom in', 'chip', '1.25')}${btn('z', icon('minus') + 'Zoom out', 'chip', '.8')}${btn('fit', 'Reset', 'chip')}</div>`,
           foot: () => btn('use', 'Use picture', 'btn'),
           ready() {
             const c = $('.crop'), at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * S / r.width, (e.clientY - r.top) * S / r.height]; }; paint();
@@ -419,7 +421,7 @@ function cropPicture() {
             c.onpointermove = e => { const p = pts.get(e.pointerId); if (!p) return; const q = at(e), o = [...pts].find(([k]) => k !== e.pointerId)?.[1]; if (o) zoom(z * Math.hypot(q[0] - o[0], q[1] - o[1]) / (Math.hypot(p[0] - o[0], p[1] - o[1]) || 1), o[0], o[1]); else { x += q[0] - p[0]; y += q[1] - p[1]; paint(); } pts.set(e.pointerId, q); };
             c.onpointerup = c.onpointercancel = e => pts.delete(e.pointerId);
           },
-          acts: { z(k) { zoom(z * k); }, async use() { const c = document.createElement('canvas'); c.width = c.height = 96; paint(c, 96 / S); out = c.toDataURL('image/webp', .85); if (out.length > 45000) out = c.toDataURL('image/jpeg', .7); await close(); } },
+          acts: { z(k) { zoom(z * k); }, fit() { centre(); paint(); }, async use() { const c = document.createElement('canvas'); c.width = c.height = 96; paint(c, 96 / S); out = c.toDataURL('image/webp', .85); if (out.length > 45000) out = c.toDataURL('image/jpeg', .7); await close(); } },
           gone: () => { URL.revokeObjectURL(url); setTimeout(() => ok(out)); },
         });
       };
