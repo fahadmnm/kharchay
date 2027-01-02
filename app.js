@@ -57,7 +57,9 @@ function data() {
   for (const e of entries) { if (e.category) used[e.category] = (used[e.category] || 0) + 1; for (const l of e.legs) acctUsed[l.account] = (acctUsed[l.account] || 0) + 1; }
   // most used in the last 400 entries come first when adding
   const recent = {}; entries.slice(0, 400).forEach(e => { if (e.category) recent[e.category] = (recent[e.category] || 0) + 1; });
-  return M = { accounts, cats, entries, used, acctUsed, recent, bal: D.balances() };
+  // entries are newest first, so the first time an account appears is its latest use
+  const lastUse = {}; entries.forEach((e, i) => { if (e.type !== 'Balancing' && !e.off) for (const l of e.legs) lastUse[l.account] ??= i; });
+  return M = { accounts, cats, entries, used, acctUsed, recent, lastUse, bal: D.balances() };
 }
 const acct = id => db.Accounts.get(id) || { id, name: id || 'Unknown', kind: 'other', bank: '' };
 const cat = id => db.Categories.get(id) || { id, name: id ? id.replace(/^(exp|inc)-/, '') : 'No category', icon: 'tag', color: '#6b7773' };
@@ -88,6 +90,10 @@ function entryRow(e) {
     <b class="${isCat ? tone : ''}">${sign}${num(e.amount)}</b>`, 'row' + (e.off ? ' off' : ''), e.key);
 }
 const acctRow = (a, act = 'account') => { const b = data().bal[a.id] || 0; return btn(act, `${acctBadge(a)}<div><strong class="cut">${esc(a.name)}</strong><span class="soft sm cut" style="display:block">${esc(BANKED.has(a.kind) && bankById[a.bank] && a.bank !== 'other-bank' ? bankById[a.bank].name : (AKIND[a.kind] || AKIND.other)[0])}${a.hidden === 'Yes' ? ' · Hidden' : ''}</span></div><b class="${b < 0 ? 'out' : ''}">${b < 0 ? '−' : ''}${num(Math.abs(b))}</b>`, 'row', a.id); };
+// Each area of the home screen shows at most 8, the most recently used first; See all has the rest
+const AREA = 8;
+const seeAll = list => btn('accounts', list.length > AREA ? `See all ${list.length}` : 'See all', 'link');
+const bankGrid = (list, bal) => `<div class="card banks"><div class="sec"><h2>Banks and cash</h2>${seeAll(list)}</div>${list.length ? `<div class="bgrid" style="--n:${Math.min(list.length, 4)}">${list.slice(0, AREA).map(a => { const b = bal[a.id] || 0; return btn('account', `${acctBadge(a)}<span>${esc(a.name)}</span><b class="${b < 0 ? 'out' : ''}">${b < 0 ? '−' : ''}${num(Math.abs(b))}</b>`, '', a.id); }).join('')}</div>` : `<p class="soft" style="padding:0 10px 14px">No bank or cash accounts yet.</p>`}</div>`;
 const syncPill = () => {
   const s = D.status, n = D.pending();
   const [ic, text] = { syncing: ['refresh-cw', 'Syncing'], ready: n ? ['cloud', `${n} waiting`] : ['cloud', 'Synced'], offline: ['cloud-off', n ? `Offline · ${n} waiting` : 'Offline'], error: ['cloud-alert', 'Sync problem'], local: ['smartphone', 'On this phone'] }[s.state];
@@ -101,19 +107,19 @@ let shown = 60, repMonth = D.isoDay().slice(0, 7), repKind = 'Expense';
 
 const TABS = {
   home() {
-    const { accounts, bal, entries } = data();
+    const { accounts, bal, entries, lastUse } = data();
     const vals = accounts.map(a => bal[a.id] || 0), have = vals.filter(v => v > 0).reduce((a, b) => a + b, 0), owe = vals.filter(v => v < 0).reduce((a, b) => a + b, 0);
-    const vis = accounts.filter(a => a.hidden !== 'Yes'), group = (name, list) => list.length ? `<div class="sec"><h2>${name}</h2>${btn('accounts', 'See all', 'link')}</div><div class="card">${list.map(a => acctRow(a)).join('')}</div>` : '';
-    const nz = l => { const x = l.filter(a => bal[a.id]); return x.length ? x : l.slice(0, 3); };
+    const at = a => lastUse[a.id] ?? Infinity;
+    const vis = accounts.filter(a => a.hidden !== 'Yes').sort((a, b) => at(a) === at(b) ? 0 : at(a) - at(b)), group = (name, list) => list.length ? `<div class="sec"><h2>${name}</h2>${seeAll(list)}</div><div class="card">${list.slice(0, AREA).map(a => acctRow(a)).join('')}</div>` : '';
     return `<div class="hero"><div class="wrap"><div class="bar"><h1>Kharchay</h1>${syncPill()}</div>
       <div class="bar"><span>Everything together</span>${round('hide', prefs.hide ? 'eye-off' : 'eye', prefs.hide ? 'Show amounts' : 'Hide amounts')}</div>
       <div class="net">${cash(have + owe).replace('Rs ', '<small>Rs</small>')}</div>
       <div class="split"><div><span>You have</span><b>${num(have)}</b></div><div><span>You owe</span><b>${num(-owe)}</b></div></div></div></div>
-      <div class="wrap"><div class="tiles">${ENTRY.map(k => btn('add', `<i class="${KINDS[k][1]}">${icon(KINDS[k][0])}</i>${k}`, '', k)).join('')}</div>
-      ${group('Banks and cash', nz(vis.filter(a => !PEOPLE.has(a.kind) && a.kind !== 'other')))}
-      ${group('People, committees and loans', nz(vis.filter(a => PEOPLE.has(a.kind) || a.kind === 'other')))}
+      <div class="wrap">${bankGrid(vis.filter(a => !PEOPLE.has(a.kind) && a.kind !== 'other'), bal)}
+      <div class="sec"><h2>New entry</h2></div><div class="tiles">${ENTRY.map(k => btn('add', `<i class="${KINDS[k][1]}">${icon(KINDS[k][0])}</i>${k}`, '', k)).join('')}</div>
+      ${group('People, committees and loans', vis.filter(a => PEOPLE.has(a.kind) || a.kind === 'other'))}
       <div class="sec"><h2>Latest entries</h2>${btn('tab', 'See all', 'link', 'activity')}</div>
-      ${entries.length ? `<div class="card">${entries.filter(e => e.type !== 'Balancing').slice(0, 6).map(entryRow).join('')}</div>` : `<div class="card empty">${icon('list')}<p>No entries yet. Tap a button above to add your first one.</p></div>`}</div>`;
+      ${entries.length ? `<div class="card">${entries.filter(e => e.type !== 'Balancing').slice(0, AREA).map(entryRow).join('')}</div>` : `<div class="card empty">${icon('list')}<p>No entries yet. Tap a button above to add your first one.</p></div>`}</div>`;
   },
   activity() {
     return `<div class="top"><h1>Entries</h1></div><div class="wrap"><label class="lab" for="q" style="margin-top:4px">Search</label><input class="field" id="q" type="search" placeholder="Note, category, account or amount" value="${esc(filter.q)}" data-in="search" autocomplete="off">

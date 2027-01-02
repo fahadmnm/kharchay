@@ -48,7 +48,7 @@ h1, h2, h3, p { margin: 0 }
 .net small { font-size: .42em; font-weight: 600; margin-right: 6px; letter-spacing: 0 }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
 .split span { display: block; font-size: 14px } .split b { font-size: 19px; font-weight: 700 }
-.tiles { background: var(--card); border-radius: 24px; box-shadow: var(--shadow); padding: 12px 6px; margin-top: -72px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px }
+.tiles { background: var(--card); border-radius: 24px; box-shadow: var(--shadow); padding: 12px 6px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px }
 .tiles button { display: grid; justify-items: center; gap: 7px; padding: 10px 2px; font-size: 14px; font-weight: 650; border-radius: 16px }
 .tiles i { width: 54px; height: 54px; border-radius: 18px; display: grid; place-items: center; background: color-mix(in oklab, currentColor 13%, var(--card)) }
 .tiles .i { width: 26px; height: 26px }
@@ -124,3 +124,8 @@ h1, h2, h3, p { margin: 0 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
 .sides .round { align-self: center }
 #main:has(.welcome) { padding: 0 }
+.banks { margin-top: -72px; border-radius: 24px; padding: 4px 8px 10px } .banks .sec { margin: 0 8px 2px }
+.bgrid { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px }
+.bgrid button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; text-align: center; border-radius: 16px }
+.bgrid .badge { width: 54px; height: 54px; border-radius: 18px; margin-bottom: 5px } .bgrid span:not(.badge) { font-size: 14px; line-height: 1.2; color: var(--soft); overflow-wrap: anywhere } .bgrid b { font-size: 15px; font-weight: 750; letter-spacing: -.01em; margin-top: auto }
+@media (max-width: 359px) { .bgrid span:not(.badge) { font-size: 12px } }
